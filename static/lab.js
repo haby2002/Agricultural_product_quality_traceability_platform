@@ -10,7 +10,7 @@ const fieldLabels = {
 };
 const ledgerFields = ["batch_id", "external_code", "category", "supplier_id", "supplier_name", "record_count"];
 const recordFields = ["record_id", "inspection_date", "stage", "confirmation_status", "value_mg_kg", "result_state", "decision"];
-const panels = {query: "智能查询", ledger: "批次台账", association: "批次记录关联", modules: "扩展功能"};
+const panels = {query: "智能查询", ledger: "批次台账", association: "批次记录关联", retrieval: "报告语义检索", modules: "扩展功能"};
 const role = () => byId("role").value;
 let activePanel = "query";
 const models = config.models;

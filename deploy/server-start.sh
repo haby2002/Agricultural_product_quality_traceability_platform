@@ -2,10 +2,11 @@
 set -eu
 cd "$(dirname "$0")"
 
+random_hex() {
+    od -An -N24 -tx1 /dev/urandom | tr -d ' \n'
+}
+
 if [ ! -f .env ]; then
-    random_hex() {
-        od -An -N24 -tx1 /dev/urandom | tr -d ' \n'
-    }
     root_password=$(random_hex)
     reader_password=$(random_hex)
     (
@@ -14,6 +15,11 @@ if [ ! -f .env ]; then
             -e "s/^LAB_READER_PASSWORD=$/LAB_READER_PASSWORD=$reader_password/" \
             .env.example > .env
     )
+fi
+
+if ! grep -q '^LAB_VECTOR_PASSWORD=.' .env; then
+    vector_password=$(random_hex)
+    (umask 077; printf '\nLAB_VECTOR_PASSWORD=%s\n' "$vector_password" >> .env)
 fi
 
 docker compose up -d --wait mysql

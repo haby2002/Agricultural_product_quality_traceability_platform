@@ -65,7 +65,7 @@ button.model-pill { border: 1px solid #d5e3d7; }
 button.model-pill:hover { background: #dceee0; }
 #model-provider { margin: 6px 0 11px; }
 .pill.neutral { background: #f0f1ed; color: #545c53; }
-textarea, select, input[type=search], input[type=text], input[type=password] { display: block; width: 100%; border: 1px solid #cadad0; border-radius: 8px; background: #fbfdf9; padding: 8px 10px; color: var(--ink); font-weight: 400; }
+textarea, select, input[type=search], input[type=text], input[type=date], input[type=password] { display: block; width: 100%; border: 1px solid #cadad0; border-radius: 8px; background: #fbfdf9; padding: 8px 10px; color: var(--ink); font-weight: 400; }
 textarea { resize: vertical; min-height: 68px; }
 textarea::placeholder, input::placeholder { color: #68786f; }
 .sql, pre { font-family: Consolas, "Microsoft YaHei", monospace; font-size: 13px; }
@@ -150,3 +150,18 @@ dialog::backdrop { background: #13282180; }
   .filters .button { justify-self: start; }
   .module-grid { grid-template-columns: 1fr; }
 }
+
+.retrieval-filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; margin: 12px 0; }
+.retrieval-filters input, .retrieval-filters select { margin-top: 4px; }
+.retrieval-experiment { margin-top: 11px; }
+.retrieval-experiment summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+.retrieval-experiment .checkbox { margin-top: 9px; }
+.retrieval-experiment label[for="retrieve-expected"] { display: block; margin-top: 8px; }
+.retrieve-method { margin-top: 12px; }
+.retrieve-method h3 { margin: 0 0 3px; font-size: 14px; }
+.retrieve-result { border: 1px solid var(--line); border-radius: 8px; padding: 11px 12px; margin-top: 8px; }
+.retrieve-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 5px 0; }
+.retrieve-text { overflow-wrap: anywhere; }
+.retrieve-label { display: grid; grid-template-columns: minmax(95px, 130px) minmax(0, 1fr); gap: 7px; margin-top: 8px; }
+@media (max-width: 850px) { .retrieval-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 400px) { .retrieval-filters { grid-template-columns: 1fr; } }

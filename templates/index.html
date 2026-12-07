@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='lab.css') }}">
   <script src="{{ url_for('static', filename='lab.js') }}" defer></script>
   <script src="{{ url_for('static', filename='association.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='retrieval.js') }}" defer></script>
 </head>
 <body>
   <div class="shell">
@@ -19,6 +20,7 @@
         <button type="button" class="nav-item selected" data-panel="query" aria-current="page"><span aria-hidden="true">⌕</span>智能查询</button>
         <button type="button" class="nav-item" data-panel="ledger"><span aria-hidden="true">▤</span>批次台账</button>
         <button type="button" class="nav-item" data-panel="association"><span aria-hidden="true">⇄</span>批次关联</button>
+        <button type="button" class="nav-item" data-panel="retrieval"><span aria-hidden="true">▧</span>报告检索</button>
         <button type="button" class="nav-item" data-panel="modules"><span aria-hidden="true">▦</span>扩展功能</button>
       </nav>
       <p class="sidebar-foot"><span class="dot"></span> 本地教学 · 模拟数据</p>
@@ -138,10 +140,44 @@
           </section>
         </section>
 
+        <section class="view" id="view-retrieval" hidden>
+          <div class="page-heading"><h1>报告语义检索</h1><p>在可见批次和指定日期范围内检索报告段落，查看原文出处。</p></div>
+          <form class="card" id="retrieval-form">
+            <div class="card-head"><h2>检索条件</h2><span class="pill">BGE-M3 · pgvector · Top 5</span></div>
+            <p class="muted meta" id="retrieval-index">正在读取索引状态…</p>
+            <div class="retrieval-filters">
+              <label>内部批次 ID<input type="text" id="retrieve-batch" maxlength="24" list="retrieve-batches" placeholder="选择或输入可见批次"><datalist id="retrieve-batches"></datalist></label>
+              <label>起始日期（含）<input type="date" id="retrieve-from"></label>
+              <label>结束日期（不含）<input type="date" id="retrieve-to"></label>
+              <label>检验阶段<select id="retrieve-stage"><option value="">全部阶段</option><option>初检</option><option>复检</option></select></label>
+              <label>确认状态<select id="retrieve-status"><option value="">全部状态</option><option>已确认</option><option>待确认</option></select></label>
+            </div>
+            <label for="retrieve-question">内容问题</label>
+            <textarea id="retrieve-question" rows="2" maxlength="600" required placeholder="描述要在报告里找到的内容…"></textarea>
+            <details class="retrieval-experiment">
+              <summary>课堂对照设置</summary>
+              <label class="checkbox"><input type="checkbox" id="retrieve-comparison">同时运行关键词和纯向量对照</label>
+              <p class="muted small">两组对照仅按角色授权，可能返回批次或日期范围外的段落。</p>
+              <label for="retrieve-expected">预期段落与标注依据（选填）</label>
+              <textarea id="retrieve-expected" rows="2" maxlength="4000" placeholder="检索前写下预期段落及依据。"></textarea>
+            </details>
+            <div class="form-foot"><span class="muted small" id="retrieve-timing"></span><button type="submit" id="retrieve-submit" class="button primary">检索报告</button></div>
+            <div class="notice" id="retrieve-notice" role="status"></div>
+          </form>
+          <section class="card">
+            <div class="card-head"><h2>范围内的报告段落</h2><button type="button" id="retrieve-export" class="button secondary" disabled>导出检索记录</button></div>
+            <div id="retrieve-results"><p class="empty">执行检索后显示结果和原文出处。</p></div>
+          </section>
+          <details class="card retrieval-experiment" id="retrieve-baselines" hidden>
+            <summary>课堂对照结果</summary><div id="retrieve-baselines-results"></div>
+          </details>
+        </section>
+
         <section class="view" id="view-modules" hidden>
           <div class="page-heading"><h1>扩展功能</h1><p>追溯系统的其他教学模块。</p></div>
           <div class="module-grid">
             <article class="card module"><div class="card-head"><h2><a href="#association">批次记录关联</a></h2><span class="pill">已开放</span></div><p>核对检测报告来源，将记录关联到内部批次。</p></article>
+            <article class="card module"><div class="card-head"><h2><a href="#retrieval">报告语义检索</a></h2><span class="pill">已开放</span></div><p>在授权范围内检索相关报告段落。</p></article>
             {% for name, description in modules %}
             <article class="card module"><div class="card-head"><h2>{{ name }}</h2><span class="pill neutral">待完成</span></div><p>{{ description }}</p></article>
             {% endfor %}

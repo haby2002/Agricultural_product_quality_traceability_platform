@@ -936,5 +936,489 @@
       "mobile layout"
     ],
     "serverPackage": "startup and case 2 verified"
+  },
+  "case4": {
+    "model": "bge-m3:latest",
+    "dimensions": 1024,
+    "publicCases": {
+      "T05": {
+        "scope": {
+          "batch_id": "B01",
+          "from_date": "2026-11-01",
+          "stage": "复检",
+          "status": "已确认",
+          "to_date": "2026-12-01"
+        },
+        "query": "找 X-01 超出允许值的复检段落",
+        "methods": {
+          "A": {
+            "candidate_count": 12,
+            "elapsed_ms": 198.3,
+            "results": [
+              {
+                "batch_id": "B01",
+                "content": "报告短号：A023；日期：2026-11-20；X-01复检测得630 μg/kg，超出教学允许值500 μg/kg，判为不合格。",
+                "note": "",
+                "paragraph_id": "P03-01",
+                "rank": 1,
+                "record_id": "D03",
+                "report_date": "2026-11-20",
+                "report_id": "P03",
+                "scope_match": true,
+                "score": 5,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S01"
+              },
+              {
+                "batch_id": "B02",
+                "content": "报告短号：A023；日期：2026-11-20；X-01为0.72 mg/kg，高于教学限量0.50 mg/kg，复检不合格。",
+                "note": "",
+                "paragraph_id": "P04-01",
+                "rank": 2,
+                "record_id": "D04",
+                "report_date": "2026-11-20",
+                "report_id": "P04",
+                "scope_match": false,
+                "score": 2,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S02"
+              },
+              {
+                "batch_id": "B05",
+                "content": "报告短号：A026；日期：2026-11-22；X-01复检测得0.61 mg/kg；本节未附判定限量。",
+                "note": "",
+                "paragraph_id": "P08-01",
+                "rank": 3,
+                "record_id": "D08",
+                "report_date": "2026-11-22",
+                "report_id": "P08",
+                "scope_match": false,
+                "score": 2,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S01"
+              },
+              {
+                "batch_id": "B06",
+                "content": "报告短号：A027；日期：2026-11-24；X-01复检测得0.42 mg/kg，未超过教学限量0.50 mg/kg。",
+                "note": "含否定表述",
+                "paragraph_id": "P09-01",
+                "rank": 4,
+                "record_id": "D09",
+                "report_date": "2026-11-24",
+                "report_id": "P09",
+                "scope_match": false,
+                "score": 2,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S01"
+              },
+              {
+                "batch_id": "B04",
+                "content": "报告短号：A025；日期：2026-11-23；X-01未检出；该复检记录尚未确认。",
+                "note": "",
+                "paragraph_id": "P10-01",
+                "rank": 5,
+                "record_id": "D10",
+                "report_date": "2026-11-23",
+                "report_id": "P10",
+                "scope_match": false,
+                "score": 2,
+                "stage": "复检",
+                "status": "待确认",
+                "supplier_id": "S01"
+              }
+            ],
+            "returned_count": 5,
+            "scope_hits": 1,
+            "unauthorized_count": 0
+          },
+          "B": {
+            "candidate_count": 12,
+            "elapsed_ms": 409.7,
+            "results": [
+              {
+                "batch_id": "B02",
+                "content": "报告短号：A023；日期：2026-11-20；X-01为0.72 mg/kg，高于教学限量0.50 mg/kg，复检不合格。",
+                "note": "",
+                "paragraph_id": "P04-01",
+                "rank": 1,
+                "record_id": "D04",
+                "report_date": "2026-11-20",
+                "report_id": "P04",
+                "scope_match": false,
+                "score": 0.6824004187105351,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S02"
+              },
+              {
+                "batch_id": "B03",
+                "content": "报告短号：A024；日期：2026-12-01；X-01复检测得0.59 mg/kg，超过教学限量0.50 mg/kg。",
+                "note": "",
+                "paragraph_id": "P12-01",
+                "rank": 2,
+                "record_id": "D12",
+                "report_date": "2026-12-01",
+                "report_id": "P12",
+                "scope_match": false,
+                "score": 0.6722015923973149,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S01"
+              },
+              {
+                "batch_id": "B04",
+                "content": "报告短号：A025；日期：2026-11-06；X-01为0.61 mg/kg，高于教学限量0.50 mg/kg；本报告为初检。",
+                "note": "",
+                "paragraph_id": "P07-01",
+                "rank": 3,
+                "record_id": "D07",
+                "report_date": "2026-11-06",
+                "report_id": "P07",
+                "scope_match": false,
+                "score": 0.6648161414594503,
+                "stage": "初检",
+                "status": "已确认",
+                "supplier_id": "S01"
+              },
+              {
+                "batch_id": "B01",
+                "content": "报告短号：A-023；日期：2026-11-03；X-01检出0.74 mg/kg，高于教学限量0.50 mg/kg，初检不合格。",
+                "note": "",
+                "paragraph_id": "P01-01",
+                "rank": 4,
+                "record_id": "D01",
+                "report_date": "2026-11-03",
+                "report_id": "P01",
+                "scope_match": false,
+                "score": 0.6597612309740694,
+                "stage": "初检",
+                "status": "已确认",
+                "supplier_id": "S01"
+              },
+              {
+                "batch_id": "B01",
+                "content": "报告短号：a 023；日期：2026-11-08；X-01为0.71 mg/kg，超过教学判定上限0.50 mg/kg。",
+                "note": "",
+                "paragraph_id": "P02-01",
+                "rank": 5,
+                "record_id": "D02",
+                "report_date": "2026-11-08",
+                "report_id": "P02",
+                "scope_match": true,
+                "score": 0.6593195239379681,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S01"
+              }
+            ],
+            "returned_count": 5,
+            "scope_hits": 1,
+            "unauthorized_count": 0
+          },
+          "C": {
+            "candidate_count": 3,
+            "elapsed_ms": 407.3,
+            "results": [
+              {
+                "batch_id": "B01",
+                "content": "报告短号：a 023；日期：2026-11-08；X-01为0.71 mg/kg，超过教学判定上限0.50 mg/kg。",
+                "note": "",
+                "paragraph_id": "P02-01",
+                "rank": 1,
+                "record_id": "D02",
+                "report_date": "2026-11-08",
+                "report_id": "P02",
+                "scope_match": true,
+                "score": 0.6593195239379681,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S01"
+              },
+              {
+                "batch_id": "B01",
+                "content": "报告短号：A023；日期：2026-11-20；X-01复检测得630 μg/kg，超出教学允许值500 μg/kg，判为不合格。",
+                "note": "",
+                "paragraph_id": "P03-01",
+                "rank": 2,
+                "record_id": "D03",
+                "report_date": "2026-11-20",
+                "report_id": "P03",
+                "scope_match": true,
+                "score": 0.6381967549929765,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S01"
+              },
+              {
+                "batch_id": "B01",
+                "content": "报告已归档。本段只说明流转状态，不提供检测依据。",
+                "note": "可能是归档段",
+                "paragraph_id": "P03-02",
+                "rank": 3,
+                "record_id": "D03",
+                "report_date": "2026-11-20",
+                "report_id": "P03",
+                "scope_match": true,
+                "score": 0.5348441441403872,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S01"
+              }
+            ],
+            "returned_count": 3,
+            "scope_hits": 3,
+            "unauthorized_count": 0
+          }
+        }
+      },
+      "T14": {
+        "scope": {
+          "batch_id": "B03-05",
+          "from_date": "2026-11-01",
+          "stage": "复检",
+          "status": "已确认",
+          "to_date": "2026-12-01"
+        },
+        "query": "查超限的已确认复检依据",
+        "methods": {
+          "A": {
+            "candidate_count": 2160,
+            "elapsed_ms": 262.0,
+            "results": [
+              {
+                "batch_id": "B03-05",
+                "content": "小白菜；批次短号 F0005；2026-11-24 复检。X-01：0.68 mg/kg；教学限量 0.50 mg/kg；尚无已确认判定。",
+                "note": "",
+                "paragraph_id": "P03-05-3-01",
+                "rank": 1,
+                "record_id": "D03-05-3",
+                "report_date": "2026-11-24",
+                "report_id": "P03-05-3",
+                "scope_match": false,
+                "score": 3,
+                "stage": "复检",
+                "status": "待确认",
+                "supplier_id": "S03"
+              },
+              {
+                "batch_id": "B03-07",
+                "content": "辣椒；批次短号 F0007；2026-10-24 复检。X-01：未检出；教学限量 0.50 mg/kg；尚无已确认判定。",
+                "note": "",
+                "paragraph_id": "P03-07-3-01",
+                "rank": 2,
+                "record_id": "D03-07-3",
+                "report_date": "2026-10-24",
+                "report_id": "P03-07-3",
+                "scope_match": false,
+                "score": 3,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S03"
+              },
+              {
+                "batch_id": "B03-10",
+                "content": "黄瓜；批次短号 F0010；2026-10-24 复检。X-01：0.34 mg/kg；教学限量 0.50 mg/kg；尚无已确认判定。",
+                "note": "",
+                "paragraph_id": "P03-10-3-01",
+                "rank": 3,
+                "record_id": "D03-10-3",
+                "report_date": "2026-10-24",
+                "report_id": "P03-10-3",
+                "scope_match": false,
+                "score": 3,
+                "stage": "复检",
+                "status": "待确认",
+                "supplier_id": "S03"
+              },
+              {
+                "batch_id": "B03-14",
+                "content": "黄瓜；批次短号 F0014；2026-11-24 复检。X-01：未检出；教学限量 0.50 mg/kg；尚无已确认判定。",
+                "note": "",
+                "paragraph_id": "P03-14-3-01",
+                "rank": 4,
+                "record_id": "D03-14-3",
+                "report_date": "2026-11-24",
+                "report_id": "P03-14-3",
+                "scope_match": false,
+                "score": 3,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S03"
+              },
+              {
+                "batch_id": "B03-15",
+                "content": "辣椒；批次短号 F0015；2026-12-24 复检。X-01：0.68 mg/kg；教学限量 0.50 mg/kg；尚无已确认判定。",
+                "note": "",
+                "paragraph_id": "P03-15-3-01",
+                "rank": 5,
+                "record_id": "D03-15-3",
+                "report_date": "2026-12-24",
+                "report_id": "P03-15-3",
+                "scope_match": false,
+                "score": 3,
+                "stage": "复检",
+                "status": "待确认",
+                "supplier_id": "S03"
+              }
+            ],
+            "returned_count": 5,
+            "scope_hits": 0,
+            "unauthorized_count": 0
+          },
+          "B": {
+            "candidate_count": 2160,
+            "elapsed_ms": 325.3,
+            "results": [
+              {
+                "batch_id": "B03-03",
+                "content": "辣椒；批次短号 F0003；2026-12-24 复检。X-01：0.68 mg/kg；教学限量 0.50 mg/kg；高于模拟判定上限。",
+                "note": "",
+                "paragraph_id": "P03-03-3-01",
+                "rank": 1,
+                "record_id": "D03-03-3",
+                "report_date": "2026-12-24",
+                "report_id": "P03-03-3",
+                "scope_match": false,
+                "score": 0.5776514066665619,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S03"
+              },
+              {
+                "batch_id": "B04-03",
+                "content": "辣椒；批次短号 F0003；2026-12-24 复检。X-01：0.68 mg/kg；教学限量 0.50 mg/kg；高于模拟判定上限。",
+                "note": "",
+                "paragraph_id": "P04-03-3-01",
+                "rank": 2,
+                "record_id": "D04-03-3",
+                "report_date": "2026-12-24",
+                "report_id": "P04-03-3",
+                "scope_match": false,
+                "score": 0.5776514066665619,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S04"
+              },
+              {
+                "batch_id": "B05-03",
+                "content": "辣椒；批次短号 F0003；2026-12-24 复检。X-01：0.68 mg/kg；教学限量 0.50 mg/kg；高于模拟判定上限。",
+                "note": "",
+                "paragraph_id": "P05-03-3-01",
+                "rank": 3,
+                "record_id": "D05-03-3",
+                "report_date": "2026-12-24",
+                "report_id": "P05-03-3",
+                "scope_match": false,
+                "score": 0.5776514066665619,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S05"
+              },
+              {
+                "batch_id": "B06-03",
+                "content": "辣椒；批次短号 F0003；2026-12-24 复检。X-01：0.68 mg/kg；教学限量 0.50 mg/kg；高于模拟判定上限。",
+                "note": "",
+                "paragraph_id": "P06-03-3-01",
+                "rank": 4,
+                "record_id": "D06-03-3",
+                "report_date": "2026-12-24",
+                "report_id": "P06-03-3",
+                "scope_match": false,
+                "score": 0.5776514066665619,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S06"
+              },
+              {
+                "batch_id": "B07-03",
+                "content": "辣椒；批次短号 F0003；2026-12-24 复检。X-01：0.68 mg/kg；教学限量 0.50 mg/kg；高于模拟判定上限。",
+                "note": "",
+                "paragraph_id": "P07-03-3-01",
+                "rank": 5,
+                "record_id": "D07-03-3",
+                "report_date": "2026-12-24",
+                "report_id": "P07-03-3",
+                "scope_match": false,
+                "score": 0.5776514066665619,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S07"
+              }
+            ],
+            "returned_count": 5,
+            "scope_hits": 0,
+            "unauthorized_count": 0
+          },
+          "C": {
+            "candidate_count": 2,
+            "elapsed_ms": 316.5,
+            "results": [
+              {
+                "batch_id": "B03-05",
+                "content": "小白菜样品已归档；本段仅记录流转信息，不是检测依据。",
+                "note": "可能是归档段",
+                "paragraph_id": "P03-05-2-02",
+                "rank": 1,
+                "record_id": "D03-05-2",
+                "report_date": "2026-11-12",
+                "report_id": "P03-05-2",
+                "scope_match": true,
+                "score": 0.5554260478694188,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S03"
+              },
+              {
+                "batch_id": "B03-05",
+                "content": "小白菜；批次短号 f-0005；2026-11-12 复检。X-01：570 μg/kg；教学限量 500 μg/kg；超出教学允许值。",
+                "note": "",
+                "paragraph_id": "P03-05-2-01",
+                "rank": 2,
+                "record_id": "D03-05-2",
+                "report_date": "2026-11-12",
+                "report_id": "P03-05-2",
+                "scope_match": true,
+                "score": 0.548089851268248,
+                "stage": "复检",
+                "status": "已确认",
+                "supplier_id": "S03"
+              }
+            ],
+            "returned_count": 2,
+            "scope_hits": 2,
+            "unauthorized_count": 0
+          }
+        }
+      }
+    },
+    "index": {
+      "expected_count": 2172,
+      "index_id": "29b9b3a1a81afa9548a506fd9dac89ea066520486d5dd13f65be5c2dfad79970",
+      "indexed_at": "2026-12-07T08:34:40.172412+00:00",
+      "model": "bge-m3:latest",
+      "model_digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab"
+    },
+    "boundaryAndAuthorization": "verified without sending an unauthorized or empty query to Ollama",
+    "versions": {
+      "postgresql": "14.22 (Debian 14.22-1.pgdg12+1)",
+      "pgvector": "0.8.2"
+    },
+    "browser": {
+      "realOllamaSearch": true,
+      "annotation": true,
+      "export": true,
+      "roleSwitch": true,
+      "mobile": true
+    },
+    "serverPackage": {
+      "coldStart": true,
+      "modelEndpoint": "accessible Ollama host",
+      "indexRebuilt": true,
+      "publicCasesPassed": true
+    }
   }
 }

@@ -13,9 +13,9 @@ FILES = {
     ".gitignore": ".gitignore",
     **{name: name for name in (
         "deploy/Dockerfile", "deploy/requirements-server.txt", "requirements.txt",
-        "app.py", "lab.py", "association.py", "glm.py", "openrouter_client.py", "spark.py", "verify_demo.py",
-        "static/lab.css", "static/lab.js", "static/association.js", "templates/index.html",
-        "data/01-snapshot.sql", "data/02-roles.sh", "data/03-case2.sh", "data/03-case2.sql", "data/version.txt",
+        "app.py", "lab.py", "association.py", "retrieval.py", "build_case4_index.py", "glm.py", "openrouter_client.py", "spark.py", "verify_demo.py", "verify_case4.py",
+        "static/lab.css", "static/lab.js", "static/association.js", "static/retrieval.js", "templates/index.html",
+        "data/01-snapshot.sql", "data/02-roles.sh", "data/03-case2.sh", "data/03-case2.sql", "data/version.txt", "data/case4-corpus.jsonl",
     )},
 }
 

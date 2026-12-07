@@ -11,8 +11,8 @@ RUN pip install --no-cache-dir -r requirements.txt -r requirements-server.txt \
     && groupadd -r webapp \
     && useradd -r -g webapp -M webapp
 
-COPY app.py lab.py association.py glm.py openrouter_client.py spark.py verify_demo.py ./
-COPY data/version.txt ./data/version.txt
+COPY app.py lab.py association.py retrieval.py build_case4_index.py glm.py openrouter_client.py spark.py verify_demo.py verify_case4.py ./
+COPY data/version.txt data/case4-corpus.jsonl ./data/
 COPY templates/ ./templates/
 COPY static/ ./static/
 

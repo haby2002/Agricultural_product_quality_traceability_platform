@@ -18,5 +18,22 @@ services:
       interval: 3s
       timeout: 3s
       retries: 35
+  vector:
+    image: pgvector/pgvector:pg14
+    ports:
+      - "127.0.0.1:${LAB_VECTOR_PORT:-35432}:5432"
+    environment:
+      POSTGRES_DB: trace_vectors
+      POSTGRES_USER: trace_vector
+      POSTGRES_PASSWORD: ${LAB_VECTOR_PASSWORD:?run start.ps1 first}
+    volumes:
+      - vector-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "trace_vector", "-d", "trace_vectors"]
+      interval: 4s
+      timeout: 3s
+      retries: 30
+
 volumes:
   mysql-data:
+  vector-data:

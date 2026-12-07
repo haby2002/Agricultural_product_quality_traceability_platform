@@ -32,10 +32,18 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      vector:
+        condition: service_healthy
+    extra_hosts: ["host.docker.internal:host-gateway"]
     ports:
       - "${APP_BIND_IP:-127.0.0.1}:${APP_PORT:-8080}:8000"
     environment:
       LAB_DB_HOST: mysql
+      LAB_VECTOR_HOST: vector
+      LAB_VECTOR_PORT: "5432"
+      LAB_VECTOR_PASSWORD: ${LAB_VECTOR_PASSWORD:?run bash deploy.sh}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-bge-m3:latest}
       LAB_DB_PORT: "3306"
       LAB_READER_PASSWORD: ${LAB_READER_PASSWORD:?run bash deploy.sh to create server credentials}
       APP_TRUSTED_HOSTS: ${APP_TRUSTED_HOSTS:-127.0.0.1,localhost}
@@ -50,5 +58,29 @@ services:
       start_period: 10s
       retries: 12
 
+  vector:
+    image: pgvector/pgvector:pg14
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: trace_vectors
+      POSTGRES_USER: trace_vector
+      POSTGRES_PASSWORD: ${LAB_VECTOR_PASSWORD:?run bash deploy.sh}
+    volumes:
+      - vector-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "trace_vector", "-d", "trace_vectors"]
+      interval: 4s
+      timeout: 3s
+      retries: 30
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["semantic"]
+    restart: unless-stopped
+    volumes:
+      - ollama-data:/root/.ollama
+
 volumes:
   mysql-data:
+  vector-data:
+  ollama-data:

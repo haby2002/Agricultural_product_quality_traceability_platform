@@ -1,13 +1,16 @@
+from datetime import date
 import os
 import re
 
 from flask import Flask, jsonify, render_template, request
 import pymysql
+from pg8000 import dbapi as pg
 from pymysql.cursors import DictCursor
 
 import association
 import glm
 import openrouter_client
+import retrieval
 import spark
 from glm import ModelError
 from lab import DATA_VERSION, ROLES, RULES, SCHEMA, LabError, database, execute, verify_sql
@@ -19,7 +22,6 @@ app.config.update(MAX_CONTENT_LENGTH=128 * 1024, TRUSTED_HOSTS=list(dict.fromkey
 
 MODULES = (
     ("检测报告信息抽取", "从模拟报告提取检测项目、数值、单位和结果状态。"),
-    ("报告语义检索", "使用 BGE-M3 和 pgvector 在授权范围内检索相关报告段落。"),
     ("可核验问答", "结合数据库查询和报告原文，提供可回查依据的回答。"),
 )
 BATCH_COLUMNS = """b.batch_id, b.external_code, b.category, b.supplier_id, s.name AS supplier_name"""
@@ -283,6 +285,54 @@ def association_review(source_id):
     association.save_review(role, association_id(source_id), optional_batch(data),
                             field(data, "evidence", "人工核对依据", 600))
     return jsonify(saved=True)
+
+
+@app.errorhandler(retrieval.RetrievalUnavailable)
+def retrieval_error(error):
+    return jsonify(error=str(error)), 503
+
+
+@app.errorhandler(pg.Error)
+def vector_database_error(error):
+    app.logger.warning("Case 4 PostgreSQL request failed (%s)", type(error).__name__)
+    return jsonify(error="PostgreSQL 检索数据库暂不可用，请检查本地部署。"), 503
+
+
+@app.get("/api/retrieval/status")
+def retrieval_status():
+    return jsonify(retrieval.status(reader_role(request.args)))
+
+
+def retrieval_date(value):
+    if value in (None, ""):
+        return ""
+    try:
+        parsed = date.fromisoformat(value)
+        if parsed.isoformat() == value:
+            return value
+    except (ValueError, TypeError):
+        pass
+    raise LabError("报告日期须使用 YYYY-MM-DD。")
+
+
+@app.post("/api/retrieval/search")
+def retrieval_search():
+    data = payload()
+    role = reader_role(data)
+    question = field(data, "question", "报告内容问题", 600)
+    batch = data.get("batch_id", "")
+    stage = data.get("stage", "")
+    status = data.get("status", "")
+    if not isinstance(batch, str) or (batch and not re.fullmatch(r"[A-Z0-9-]{1,24}", batch)):
+        raise LabError("请输入有效的内部批次 ID。")
+    if stage not in ("", "初检", "复检") or status not in ("", "已确认", "待确认"):
+        raise LabError("请选择有效的检验阶段和确认状态。")
+    lower = retrieval_date(data.get("from_date"))
+    upper = retrieval_date(data.get("to_date"))
+    if lower and upper and lower >= upper:
+        raise LabError("日期起点必须早于不含在内的日期终点。")
+    scope = {"batch_id": batch, "from_date": lower, "to_date": upper, "stage": stage, "status": status}
+    return jsonify(retrieval.search(role, question, scope, data.get("comparison") is True))
 
 
 @app.get("/api/model")

@@ -40,6 +40,18 @@ docker compose up -d --wait
 
 数据从共用工作簿的「来源清单」「报告原文」导入 MySQL 的 lab_case2 库。确认关联时保留原检验确认状态，结果独立保存。已运行旧版的项目通过本版启动脚本补建案例二数据表。
 
+## 案例四 · 报告语义检索
+
+新版 bash deploy.sh 启动内部 PostgreSQL/pgvector 服务，语义查询使用 BGE-M3。要启用案例四，可在服务器执行：
+
+~~~sh
+docker compose --profile semantic up -d ollama
+docker compose exec ollama ollama pull bge-m3
+docker compose exec app python build_case4_index.py
+~~~
+
+索引构建完成后，刷新页面并打开「报告检索」。若服务器已运行 Ollama，可在 .env 中配置应用容器能访问的 OLLAMA_BASE_URL，再运行 docker compose up -d --wait 并构建索引。默认模型标签是 bge-m3:latest。向量库保存在 vector-data 命名卷，Ollama 模型保存在 ollama-data 命名卷。案例四实测命令为 docker compose exec app python verify_case4.py。
+
 ## 数据与运维
 
 - MySQL 基础库为 lab_snapshot，包含供应商、批次和核验记录。网页通过角色视图和只读账号访问。应用连接 Compose 内部的 mysql:3306。
