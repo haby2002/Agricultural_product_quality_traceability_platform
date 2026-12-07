@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>农产品质量追溯系统</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='lab.css') }}">
+  <script src="{{ url_for('static', filename='lab.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='association.js') }}" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#query">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span><strong>农产品质量追溯</strong><small>质量数据平台</small></span>
+      </a>
+      <nav class="nav" aria-label="系统导航">
+        <button type="button" class="nav-item selected" data-panel="query" aria-current="page"><span aria-hidden="true">⌕</span>智能查询</button>
+        <button type="button" class="nav-item" data-panel="ledger"><span aria-hidden="true">▤</span>批次台账</button>
+        <button type="button" class="nav-item" data-panel="association"><span aria-hidden="true">⇄</span>批次关联</button>
+        <button type="button" class="nav-item" data-panel="modules"><span aria-hidden="true">▦</span>扩展功能</button>
+      </nav>
+      <p class="sidebar-foot"><span class="dot"></span> 本地教学 · 模拟数据</p>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <strong id="breadcrumb">智能查询</strong>
+        <div class="top-actions">
+          <label class="role-field">查询角色
+            <select id="role" aria-label="查询角色">
+              {% for code, (label, scope, _) in roles.items() %}
+              <option value="{{ code }}" {% if code == 'extended' %}selected{% endif %}>{{ label }} · {{ scope }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <button type="button" id="open-model" class="button secondary">
+            <span id="model-dot" class="dot{% if not model.verified %} off{% endif %}"></span>
+            <span id="model-control">{{ '模型已连接' if model.verified else '模型连接' }}</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="view" id="view-query">
+          <div class="hero">
+            <div class="hero-main">
+              <div class="eyebrow">农产品质量追溯</div>
+              <h1>智能查询</h1>
+              <p>用自然语言查询供应商、批次和检验记录。</p>
+            </div>
+            <dl class="stats" aria-label="当前角色可见数据">
+              <div><dt>可见供应商</dt><dd id="supplier-count">—</dd></div>
+              <div><dt>可见批次</dt><dd id="batch-count">—</dd></div>
+              <div><dt>可见检验记录</dt><dd id="record-count">—</dd></div>
+            </dl>
+          </div>
+
+          <form class="card query-form" id="query-form">
+            <div class="card-head"><label for="question">查询问题</label><button type="button" class="pill model-pill" id="active-model-label" aria-label="选择查询模型">{{ model.label }}</button></div>
+            <textarea id="question" rows="3" maxlength="600" required placeholder="描述要查的供应商、批次、日期范围或检验判定…"></textarea>
+            <div id="query-examples" class="examples" aria-labelledby="examples-label">
+              <span id="examples-label">试试样例:</span>
+              <button type="button" class="example" data-question="查询 {supplier} 在 2026 年 11 月当前复检不合格的批次">查询 S03 在 2026 年 11 月当前复检不合格的批次</button>
+              <button type="button" class="example" data-question="查看批次 {batch} 的已确认检验记录，按日期从新到旧排列">查看批次 B03-05 的已确认检验记录，按日期从新到旧排列</button>
+              <button type="button" class="example" data-question="统计 2026 年 11 月各供应商有多少个批次做过已确认的复检">统计 2026 年 11 月各供应商有多少个批次做过已确认的复检</button>
+            </div>
+            <div class="form-foot">
+              <span class="muted" id="query-hint">生成的 SQL 经确认后以当前角色只读执行。</span>
+              <button class="button primary" id="generate" type="submit">生成查询 <span aria-hidden="true">→</span></button>
+            </div>
+            <div class="notice" id="query-notice" role="status"></div>
+          </form>
+
+          <section class="card" id="candidate-card" hidden>
+            <div class="card-head"><h2>审查查询</h2><span id="candidate-model" class="pill"></span></div>
+            <label for="candidate-sql" class="sub-label">候选 SQL</label>
+            <textarea id="candidate-sql" class="sql" rows="7" maxlength="16000" spellcheck="false"></textarea>
+            <details class="raw-details">
+              <summary>查看模型原始响应</summary>
+              <pre id="model-raw"></pre>
+            </details>
+            <div class="form-foot">
+              <label class="checkbox"><input type="checkbox" id="reviewed"> 已检查查询范围、连接关系和筛选条件</label>
+              <button class="button primary" type="button" id="run" disabled>只读执行</button>
+            </div>
+            <div class="notice" id="run-notice" role="status"></div>
+          </section>
+
+          <section class="card" aria-labelledby="results-heading">
+            <div class="card-head">
+              <div><h2 id="results-heading">查询结果</h2><p class="muted meta" id="result-count">等待执行查询</p></div>
+              <button id="export" type="button" class="button secondary" disabled>导出查询记录</button>
+            </div>
+            <div id="query-results" class="table-area"><p class="empty">执行后将在这里显示数据库结果。</p></div>
+          </section>
+        </section>
+
+        <section class="view" id="view-ledger" hidden>
+          <div class="page-heading"><h1>批次台账</h1><p>按供应商或批次筛选，点开批次查看检验历史。</p></div>
+          <section class="card">
+            <form class="filters" id="ledger-form">
+              <label for="ledger-keyword">查找批次<input id="ledger-keyword" maxlength="100" type="search" placeholder="批次 ID、外部短号、品类或供应商名称"></label>
+              <label for="ledger-supplier">供应商<select id="ledger-supplier"><option value="">全部可见供应商</option></select></label>
+              <button class="button primary" type="submit">查询</button>
+            </form>
+            <div class="notice" id="ledger-notice" role="status"></div>
+            <div id="ledger-table" class="table-area"></div>
+            <div class="pager">
+              <span class="muted" id="ledger-total"></span>
+              <div><button type="button" class="button secondary" id="previous" disabled>上一页</button><button type="button" class="button secondary" id="next" disabled>下一页</button></div>
+            </div>
+          </section>
+        </section>
+
+        <section class="view" id="view-association" hidden>
+          <div class="page-heading"><h1>批次记录关联</h1><p>按供应商和标准化短号核对报告来源，将有唯一依据的记录关联至内部批次。</p></div>
+          <section class="card">
+            <form class="filters" id="association-filters">
+              <label for="association-search">查找来源<input id="association-search" type="search" maxlength="100" placeholder="来源 ID、报告 ID、供应商编号或原始短号"></label>
+              <label for="association-state">关联状态<select id="association-state">
+                <option value="">全部状态</option><option value="ready">可确认</option>
+                <option value="pending">待核</option><option value="confirmed">已关联</option>
+              </select></label>
+              <button type="submit" class="button primary">查询</button>
+            </form>
+            <div class="form-foot association-actions">
+              <button type="button" id="association-confirm" class="button primary" disabled>确认所选关联</button>
+              <button type="button" id="association-export" class="button secondary" disabled>导出筛选结果</button>
+            </div>
+            <div class="notice" id="association-notice" role="status"></div>
+            <div id="association-table" class="table-area"></div>
+            <div class="pager">
+              <span id="association-total" class="muted"></span>
+              <div><button type="button" class="button secondary" id="association-prev" disabled>上一页</button><button type="button" class="button secondary" id="association-next" disabled>下一页</button></div>
+            </div>
+          </section>
+        </section>
+
+        <section class="view" id="view-modules" hidden>
+          <div class="page-heading"><h1>扩展功能</h1><p>追溯系统的其他教学模块。</p></div>
+          <div class="module-grid">
+            <article class="card module"><div class="card-head"><h2><a href="#association">批次记录关联</a></h2><span class="pill">已开放</span></div><p>核对检测报告来源，将记录关联到内部批次。</p></article>
+            {% for name, description in modules %}
+            <article class="card module"><div class="card-head"><h2>{{ name }}</h2><span class="pill neutral">待完成</span></div><p>{{ description }}</p></article>
+            {% endfor %}
+          </div>
+        </section>
+        <footer title="{{ version }}">数据来源 · 扩容版教学快照</footer>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="model-dialog" aria-labelledby="model-title">
+    <div class="dialog-inner">
+      <div class="card-head"><h2 id="model-title">模型连接</h2><button type="button" class="button secondary" data-close="model-dialog">关闭</button></div>
+      <p class="muted" id="model-vendor">{{ model.vendor }} · {{ model.label }}</p>
+      <form id="model-form">
+        <label for="model-provider">查询模型</label>
+        <select id="model-provider">
+          {% for provider, entry in models.items() %}
+          <option value="{{ provider }}"{% if model.provider == provider %} selected{% endif %}>{{ entry.label }}</option>
+          {% endfor %}
+        </select>
+        <label for="api-key" id="credential-label">接口密钥</label>
+        <input id="api-key" type="password" maxlength="512" autocomplete="off" spellcheck="false" placeholder="输入接口密钥后测试连接">
+        <p class="muted small">页面输入的密钥仅保留在本次服务进程。需要长期使用可在本机 .env 中配置。</p>
+        <div class="form-foot"><span class="muted" id="model-state-text"></span><button id="test-model" class="button primary" type="submit">测试并连接</button></div>
+        <div class="notice" id="model-notice" role="status"></div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="batch-dialog" class="batch-dialog" aria-labelledby="batch-title">
+    <div class="dialog-inner">
+      <div class="card-head"><h2 id="batch-title">批次详情</h2><button type="button" class="button secondary" data-close="batch-dialog">关闭</button></div>
+      <div class="notice" id="detail-notice" role="status"></div>
+      <dl id="batch-meta" class="detail-grid"></dl>
+      <div id="batch-records" class="table-area"></div>
+    </div>
+  </dialog>
+  <dialog id="association-detail" class="batch-dialog" aria-labelledby="association-title">
+    <div class="dialog-inner">
+      <div class="card-head"><h2 id="association-title">来源核对</h2><button type="button" class="button secondary" data-close="association-detail">关闭</button></div>
+      <div id="association-detail-note" class="notice" role="status"></div>
+      <div id="association-detail-data" hidden>
+        <dl id="association-details" class="detail-grid"></dl>
+        <div id="association-methods" class="table-area"></div>
+        <p id="association-candidates" class="association-info"></p>
+        <details class="association-source"><summary>报告原文与段落出处</summary><div id="association-paragraphs"></div></details>
+        <div class="association-review">
+          <h3>人工核对</h3>
+          <label for="association-verified">核验批次 ID<input id="association-verified" type="text" maxlength="24" placeholder="应待核时留空"></label>
+          <label for="association-evidence">核对依据<textarea id="association-evidence" rows="2" maxlength="600" placeholder="记录依据或需要补充的证据"></textarea></label>
+          <div class="form-foot">
+            <button type="button" id="association-save-review" class="button secondary">保存人工参照</button>
+            <button type="button" id="association-save-verified" class="button primary">确认已核验批次</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="application/json" id="app-config">{{ {'model': model.provider, 'models': models, 'version': version}|tojson }}</script>
+</body>
+</html>
