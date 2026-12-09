@@ -34,6 +34,16 @@ services:
       timeout: 3s
       retries: 30
 
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["semantic"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${LAB_OLLAMA_PORT:-11435}:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+
 volumes:
   mysql-data:
   vector-data:
+  ollama-data:

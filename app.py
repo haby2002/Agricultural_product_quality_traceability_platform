@@ -1,29 +1,40 @@
 from datetime import date
+import csv
+import io
 import os
 import re
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request
 import pymysql
 from pg8000 import dbapi as pg
 from pymysql.cursors import DictCursor
+from dotenv import set_key
 
 import association
+import extraction
+import qa
+import query_support
 import glm
 import openrouter_client
 import retrieval
 import spark
 from glm import ModelError
-from lab import DATA_VERSION, ROLES, RULES, SCHEMA, LabError, database, execute, verify_sql
+from lab import DATA_VERSION, ROOT, ROLES, RULES, SCHEMA, LabError, database, execute, verify_sql
 
 app = Flask(__name__)
 trusted_hosts = ["127.0.0.1", "localhost"]
 trusted_hosts.extend(host.strip() for host in os.getenv("APP_TRUSTED_HOSTS", "").split(",") if host.strip())
-app.config.update(MAX_CONTENT_LENGTH=128 * 1024, TRUSTED_HOSTS=list(dict.fromkeys(trusted_hosts)))
+app.config.update(MAX_CONTENT_LENGTH=128 * 1024, TRUSTED_HOSTS=list(dict.fromkeys(trusted_hosts)),
+                  TEMPLATES_AUTO_RELOAD=True, SEND_FILE_MAX_AGE_DEFAULT=0)
 
-MODULES = (
-    ("检测报告信息抽取", "从模拟报告提取检测项目、数值、单位和结果状态。"),
-    ("可核验问答", "结合数据库查询和报告原文，提供可回查依据的回答。"),
-)
+
+@app.after_request
+def refresh_interface(response):
+    if request.path == "/":
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+MODULES = ()
 BATCH_COLUMNS = """b.batch_id, b.external_code, b.category, b.supplier_id, s.name AS supplier_name"""
 SQL_FENCE = re.compile(r"^\s*" + chr(96) * 3 + r"(?:sql|mysql)?\s*\n([\s\S]*?)\n?" + chr(96) * 3 + r"\s*$", re.IGNORECASE)
 PAGE_SIZE = 15
@@ -109,6 +120,19 @@ def reader_role(data):
     if ROLES[role][2] is None:
         raise RoleDenied("访客没有查询权限。")
     return role
+
+
+def check_query_access(role, question):
+    if not re.search(r"(?<![A-Z0-9])[SB]\d{2}", question, re.I):
+        return
+    with database(role) as connection, connection.cursor() as cursor:
+        cursor.execute("SELECT supplier_id FROM suppliers")
+        suppliers = [row[0] for row in cursor.fetchall()]
+        cursor.execute("SELECT batch_id FROM batches")
+        batches = [row[0] for row in cursor.fetchall()]
+    hint = query_support.access_hint(question, suppliers, batches, ROLES[role][1])
+    if hint:
+        raise RoleDenied(hint)
 
 
 @app.errorhandler(RoleDenied)
@@ -246,6 +270,8 @@ def association_export():
 
 
 def association_id(value):
+    if isinstance(value, str):
+        value = value.strip().upper()
     if not isinstance(value, str) or not re.fullmatch(r"[A-Z0-9-]{1,32}", value):
         raise LabError("请输入有效的来源 ID。")
     return value
@@ -262,6 +288,8 @@ def optional_batch(data):
 def association_detail(source_id):
     role = reader_role(request.args)
     item = association.source_detail(role, association_id(source_id))
+    if item:
+        item["extractions"] = extraction.history(role, source_id)
     return jsonify(item) if item else (jsonify(error="当前范围内没有找到该来源。"), 404)
 
 
@@ -273,6 +301,11 @@ def association_confirm():
     if not isinstance(ids, list) or not 1 <= len(ids) <= association.PAGE_SIZE:
         raise LabError("请选择当前页的来源后确认。")
     ids = list(dict.fromkeys(association_id(value) for value in ids))
+    if data.get("require_extraction") is True:
+        for identity in ids:
+            reviewed = extraction.history(role, identity)
+            if not any(r["state"] == "confirmed" and r["validation"]["valid"] for r in reviewed):
+                raise LabError("这条来源还没有已确认的检测抽取结果，请先到报告抽取完成核验。归档段不能用于检测关联。")
     batch = optional_batch(data)
     evidence = field(data, "evidence", "核验依据", 600) if batch else ""
     return jsonify(confirmed=association.confirm_sources(role, ids, batch, evidence))
@@ -321,6 +354,10 @@ def retrieval_search():
     role = reader_role(data)
     question = field(data, "question", "报告内容问题", 600)
     batch = data.get("batch_id", "")
+    if isinstance(batch, str):
+        batch = batch.strip().upper()
+    if not batch and re.search(r"这(?:个|一)?批|该批", question):
+        raise LabError("你问的是哪一批？请在“内部批次ID”选择批次，也可从批次台账点“查看这批报告”带入。")
     stage = data.get("stage", "")
     status = data.get("status", "")
     if not isinstance(batch, str) or (batch and not re.fullmatch(r"[A-Z0-9-]{1,24}", batch)):
@@ -357,9 +394,19 @@ def connect_model():
     client.complete(key, [{"role": "user", "content": "这是连通性测试，请只回复 OK。"}], max_tokens=1024)
     if provided:
         app.config.setdefault("SESSION_MODEL_KEYS", {})[provider] = key
+    storage_warning = None
+    if data.get("remember") is True:
+        if os.getenv("LAB_DB_HOST") == "mysql":
+            storage_warning = "连接成功。服务器模式请由管理员配置密钥；本次仍按会话方式使用。"
+        else:
+            try:
+                set_key(str(ROOT / ".env"), MODELS[provider][2][0], key, quote_mode="always")
+            except OSError:
+                storage_warning = "连接成功，但本机配置无法写入；本次按会话方式使用，重启后需重新填写。"
     if key == model_key(provider):
         app.config.setdefault("VERIFIED_MODELS", {})[provider] = True
-    return jsonify(model_state(provider))
+    return jsonify(**model_state(provider), storage_warning=storage_warning,
+                   remembered=data.get("remember") is True and storage_warning is None)
 
 
 @app.post("/api/generate")
@@ -367,6 +414,10 @@ def generate():
     data = payload()
     role = reader_role(data)
     question = field(data, "question", "查询问题", 600)
+    clarification = query_support.clarify(question)
+    if clarification:
+        return jsonify(clarification=clarification, model_called=False)
+    check_query_access(role, question)
     provider = select_provider(data)
     client, _, _ = MODELS[provider]
     key = model_key(provider)
@@ -383,9 +434,12 @@ def generate():
         "查询批次时使用 batch_id 列，涉及检验记录时同时保留 record_id 以便回查。"
     )
     context = (
-        f"当前可读范围：{ROLES[role][1]}。\n关系模式：\n{SCHEMA}\n复检口径：\n{RULES}\n"
+        f"当前日期：{date.today().isoformat()}。当前可读范围：{ROLES[role][1]}。\n关系模式：\n{SCHEMA}\n复检口径：\n{RULES}\n"
         "查询统计时仅返回题目所需的字段。能根据现有字段直接查询时不要自行补不存在的字段。"
     )
+    scope = query_support.latest_scope(question)
+    if scope:
+        context += "\n本题已明确的范围：" + str(scope) + "。按这个范围先取最新已确认复检再筛判定，返回batch_id和record_id。不要用CURRENT_DATE替换指定年月。"
     messages = [
         {"role": "system", "content": system + "\n" + context},
         {"role": "user", "content": question},
@@ -409,7 +463,9 @@ def generate():
         validation_error = None
     except LabError as error:
         validation_error = str(error)
-    return jsonify(**response, sql=sql, validation_error=validation_error)
+    return jsonify(**response, sql=sql, validation_error=validation_error,
+                   baseline_sql=query_support.baseline(scope) if scope else None,
+                   scope=scope, review_hint="候选尚未执行。核对条件后勾选确认；执行后会对支持的当前复检问题做基线对照。")
 
 
 @app.post("/api/run")
@@ -418,4 +474,84 @@ def run():
     role = reader_role(data)
     if data.get("reviewed") is not True:
         raise LabError("请先检查 SQL 并确认只读查询。")
-    return jsonify(execute(role, field(data, "sql", "SQL", 16000)))
+    question = data.get("question", "")
+    if isinstance(question, str) and question:
+        check_query_access(role, question)
+    result = execute(role, field(data, "sql", "SQL", 16000))
+    scope = query_support.latest_scope(question) if isinstance(question, str) else None
+    if scope:
+        reference = execute(role, query_support.baseline(scope))
+        result["verification"] = query_support.compare(result, reference)
+        result["baseline_sql"] = query_support.baseline(scope)
+    return jsonify(result)
+
+
+@app.get("/api/extraction/sources/<source_id>")
+def extraction_source(source_id):
+    role = reader_role(request.args)
+    item = extraction.source(role, association_id(source_id))
+    return jsonify(source=item, history=extraction.history(role, source_id), dictionary=extraction.DICTIONARY)
+
+
+@app.post("/api/extraction/generate")
+def extraction_generate():
+    data = payload()
+    role = reader_role(data)
+    key = model_key("openrouter")
+    if not key:
+        raise ModelError("请先在「模型连接」中配置 OpenRouter Free 的接口密钥。", 503)
+    return jsonify(extraction.generate(role, association_id(data.get("source_id")),
+                   field(data, "paragraph_id", "报告段落ID", 38), openrouter_client, key))
+
+
+@app.post("/api/extraction/manual")
+def extraction_manual():
+    data = payload()
+    return jsonify(extraction.manual(reader_role(data), association_id(data.get("source_id")),
+                                    field(data, "paragraph_id", "报告段落ID", 38)))
+
+
+@app.post("/api/extraction/<identity>/review")
+def extraction_review(identity):
+    data = payload()
+    role = reader_role(data)
+    if not re.fullmatch(r"[a-f0-9]{32}", identity) or not isinstance(data.get("candidate"), dict):
+        raise LabError("请提供有效的抽取记录和候选JSON对象。")
+    if not isinstance(data.get("confirm"), bool):
+        raise LabError("请选择确认或保留待核。")
+    return jsonify(extraction.review(role, identity, data["candidate"],
+                   field(data, "note", "人工核验说明", 600), data["confirm"]))
+
+
+@app.get("/api/extraction/export")
+def extraction_export():
+    role = reader_role(request.args)
+    if request.args.get("format") == "csv":
+        rows = extraction.tabular(role, request.args.get("subset", "confirmed"))
+        stream = io.StringIO(newline="")
+        fields = list(rows[0]) if rows else ["source_id", "report_id", "paragraph_id", "extraction_state", "value_mg_kg", "unit", "review_note"]
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({k: ("'" + str(v) if isinstance(v, str) and v.startswith(("=", "+", "-", "@")) else v) for k, v in row.items()})
+        return Response("\ufeff" + stream.getvalue(), content_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": "attachment; filename=case-01-reviewed.csv"})
+    return jsonify(extraction.export(role))
+
+
+@app.post("/api/qa/answer")
+def qa_answer():
+    data = payload()
+    selected = field(data, "role", "查询角色", 30)
+    if selected not in ROLES:
+        raise LabError("请选择有效的查询角色。")
+    if selected == "guest":
+        return jsonify(qa.unavailable())
+    batch = field(data, "batch_id", "内部批次ID", 24).upper()
+    if not re.fullmatch(r"[A-Z0-9-]{1,24}", batch):
+        raise LabError("请输入有效的内部批次ID。")
+    lower, upper = retrieval_date(data.get("from_date")), retrieval_date(data.get("to_date"))
+    if not lower or not upper or lower >= upper:
+        raise LabError("请选择有效的起止日期，结束日期不含当天。")
+    return jsonify(qa.answer(selected, batch, lower, upper, field(data, "question", "问题", 600),
+                            openrouter_client, model_key("openrouter")))

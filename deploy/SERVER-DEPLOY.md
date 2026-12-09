@@ -36,6 +36,14 @@ docker compose up -d --wait
 
 ## 案例二 · 批次记录关联
 
+案例一、五已接入同一套页面。案例一使用 OpenRouter Free 抽取候选，在报告原文旁人工核验后保存或导出；案例五需要先构建下文的 BGE-M3 索引，再核对当前复检与对应报告。模型未配置或输出核验失败时，问答仅展示程序核验过的结构化答复，并注明生成方式。
+
+升级现有服务器时替换程序及初始化脚本后重新执行 bash deploy.sh；该脚本会补建 lab_case2.extractions 表及对应权限，保留原数据库卷。抽取结果不覆盖报告与教师快照。可执行 docker compose exec app python verify_cases15.py 运行离线检查，再执行 docker compose exec app python verify_cases15.py --live 核对实际数据库与向量检索衔接；云端模型连通情况仍以页面实测为准。
+
+2026-12-09版本还会兼容更新角色只读视图，增加原有report_id和item供案例五独立绑定证据，保留授权范围和只读账号。新增query_support.py、verify_workflow.py和batch_extract.py均已列入打包清单。执行docker compose exec app python verify_workflow.py可运行扩展离线回归；此命令不调用云端。案例一支持人工标注及分类CSV导出，关联详情展示已确认抽取，批次详情可带入检索和问答。案例三支持人工基线及指定查询族的基线对照；未被自动对照的复杂问题仍需人工核验。
+
+服务器Ollama仍通过内部http://ollama:11434访问；仅Windows本地Compose的主机端口调整为11435以避开原生Ollama。Gunicorn超时已调为150秒，与冷启动嵌入请求等待相容。网页“本机保存Key”只适用于本地教学启动，服务器模式请通过部署环境配置Key。
+
 打开左侧「批次关联」。可按来源、供应商或关联状态筛选，点击来源 ID 查看报告段落和候选规则对照。可勾选有唯一精确匹配的来源批量确认。待核项可保存人工参照，有独立的批次凭证时可填写已核验的内部批次 ID 和依据。导出结果按来源 ID 计数，包含候选、待核原因、人工参照和出处。
 
 数据从共用工作簿的「来源清单」「报告原文」导入 MySQL 的 lab_case2 库。确认关联时保留原检验确认状态，结果独立保存。已运行旧版的项目通过本版启动脚本补建案例二数据表。

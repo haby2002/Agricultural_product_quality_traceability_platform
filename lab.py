@@ -5,7 +5,8 @@ import os
 from dotenv import load_dotenv
 import pymysql
 from sqlglot import exp, parse
-from sqlglot.errors import SqlglotError
+from sqlglot.errors import OptimizeError, SqlglotError
+from sqlglot.optimizer.qualify import qualify
 from sqlglot.optimizer.scope import traverse_scope
 
 ROOT = Path(__file__).resolve().parent
@@ -33,10 +34,17 @@ RULES = """三个视图都已按角色限制范围，inspections 只含已确认
 逐批复核返回所选记录，允许合格和空判定。默认每批最多一条，保留 batch_id、record_id、inspection_date、decision。
 """
 ALLOWED_RELATIONS = {"suppliers", "batches", "inspections"}
+SQL_SCHEMA = {
+    "suppliers": {"supplier_id": "VARCHAR", "name": "VARCHAR"},
+    "batches": {"batch_id": "VARCHAR", "supplier_id": "VARCHAR", "external_code": "VARCHAR", "category": "VARCHAR"},
+    "inspections": {"record_id": "VARCHAR", "report_id": "VARCHAR", "item": "VARCHAR", "batch_id": "VARCHAR",
+                    "inspection_date": "DATE", "stage": "VARCHAR", "confirmation_status": "VARCHAR",
+                    "result_state": "VARCHAR", "decision": "VARCHAR", "value_mg_kg": "DECIMAL"},
+}
 ALLOWED_FUNCTIONS = {
     "AVG", "CAST", "COALESCE", "CONCAT", "COUNT", "DATE", "DATE_ADD",
     "DATE_FORMAT", "DAY", "EXTRACT", "IF", "IFNULL", "LOWER", "MAX", "MIN",
-    "MONTH", "RANK", "ROW_NUMBER", "SUM", "TRIM", "UPPER", "YEAR",
+    "MONTH", "RANK", "ROW_NUMBER", "SUM", "TRIM", "UPPER", "YEAR", "TIME_TO_STR", "EXISTS", "CURRENT_DATE",
 }
 ROW_LIMIT = 500
 
@@ -95,6 +103,12 @@ def verify_sql(source, row_limit=ROW_LIMIT):
                     used_relations.add(source_table.name.lower())
         if not used_relations or not used_relations <= ALLOWED_RELATIONS:
             raise LabError("查询只可访问 suppliers、batches 和 inspections 教学视图。")
+        try:
+            # Validate a copy. Keep the submitted/model SQL unchanged for audit and review.
+            qualify(statement.copy(), dialect="mysql", schema=SQL_SCHEMA, validate_qualify_columns=True)
+        except OptimizeError as error:
+            raise LabError("候选SQL的字段或别名与教学表结构不符：" + str(error)
+                           + "。请核对字段所属表；供应商编号在batches或suppliers中，不能直接从inspections取。") from error
         limit = statement.args.get("limit")
         if limit is not None:
             size = limit.expression

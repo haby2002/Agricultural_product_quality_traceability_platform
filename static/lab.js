@@ -7,10 +7,11 @@ const fieldLabels = {
   decision: "已有判定", result_state: "结果状态", stage: "检验阶段",
   confirmation_status: "确认状态", value_mg_kg: "检测值 (mg/kg)", external_code: "外部短号",
   category: "品类", supplier_id: "供应商编号", supplier_name: "供应商", record_count: "检验记录",
+  report_id: "报告ID", item: "检测项目", unit: "标准单位",
 };
 const ledgerFields = ["batch_id", "external_code", "category", "supplier_id", "supplier_name", "record_count"];
 const recordFields = ["record_id", "inspection_date", "stage", "confirmation_status", "value_mg_kg", "result_state", "decision"];
-const panels = {query: "智能查询", ledger: "批次台账", association: "批次记录关联", retrieval: "报告语义检索", modules: "扩展功能"};
+const panels = {query: "智能查询", ledger: "批次台账", extraction: "报告信息抽取", association: "批次记录关联", retrieval: "报告语义检索", qa: "可核验问答", modules: "扩展功能"};
 const role = () => byId("role").value;
 let activePanel = "query";
 const models = config.models;
@@ -24,6 +25,9 @@ let working = false;
 let ledgerPage = 1;
 let ledgerFilters = {q: "", supplier: ""};
 let attempts = [];
+let detailBatch = null;
+let extractionTransfer = null;
+let humanRuns = [];
 
 async function requestJSON(path, body) {
   const response = await fetch(path, body === undefined ? {} : {
@@ -188,6 +192,9 @@ async function loadLedger(page) {
 }
 
 async function openBatch(batchId, selectedRecord) {
+  detailBatch = null;
+  byId("detail-retrieve").disabled = true;
+  byId("detail-qa").disabled = true;
   const version = ++detailVersion;
   const dialog = byId("batch-dialog");
   byId("batch-title").textContent = "批次 " + batchId;
@@ -198,6 +205,9 @@ async function openBatch(batchId, selectedRecord) {
   try {
     const {batch, records} = await requestJSON(scopedPath("/api/batches/" + encodeURIComponent(batchId)));
     if (version !== detailVersion || !dialog.open) return;
+    detailBatch = batch.batch_id;
+    byId("detail-retrieve").disabled = false;
+    byId("detail-qa").disabled = false;
     notice("detail-notice");
     for (const key of ["supplier_id", "supplier_name", "category", "external_code"]) {
       const pair = document.createElement("div");
@@ -217,9 +227,17 @@ async function openBatch(batchId, selectedRecord) {
 }
 
 function showPanel() {
+  const seen = new Set();
+  for (const button of document.querySelectorAll(".nav .nav-item")) {
+    if (!button.dataset.panel) continue;
+    if (seen.has(button.dataset.panel)) button.remove();
+    else seen.add(button.dataset.panel);
+  }
   const panel = window.location.hash.slice(1);
   activePanel = Object.hasOwn(panels, panel) ? panel : "query";
   byId("breadcrumb").textContent = panels[activePanel];
+  byId("phase-footer").textContent = ["extraction", "association"].includes(activePanel)
+    ? "来源清单与报告原文 · 核验和关联结果独立保存" : "教师统一核验快照 · 不因学生抽取或关联操作自动改写";
   for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== "view-" + activePanel;
   for (const button of document.querySelectorAll(".nav-item")) {
     const active = button.dataset.panel === activePanel;
@@ -259,11 +277,11 @@ byId("model-form").addEventListener("submit", async (event) => {
   byId("model-provider").disabled = true;
   notice("model-notice", "正在连接 " + model.label + "…");
   try {
-    model = await requestJSON("/api/model/connection", {provider: model.provider, key: byId("api-key").value});
+    model = await requestJSON("/api/model/connection", {provider: model.provider, key: byId("api-key").value, remember: byId("remember-model").checked});
     models[model.provider] = model;
     byId("api-key").value = "";
     renderModel();
-    notice("model-notice", model.label + " 连接成功。");
+    notice("model-notice", model.storage_warning || model.label + " 连接成功。" + (model.remembered ? "已保存在本机，重启后可继续使用。" : "本次会话有效。"));
   } catch (error) {
     notice("model-notice", error.message, true);
   } finally {
@@ -272,6 +290,8 @@ byId("model-form").addEventListener("submit", async (event) => {
   }
 });
 byId("role").addEventListener("change", () => {
+  extractionTransfer = null;
+  humanRuns = []; byId("human-results").replaceChildren(); notice("human-notice"); byId("human-reviewed").checked = false;
   if (byId("batch-dialog").open) byId("batch-dialog").close();
   resetQuery();
   renderExamples();
@@ -292,10 +312,6 @@ byId("next").addEventListener("click", () => loadLedger(ledgerPage + 1));
 byId("query-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (working || role() === "guest" || !byId("question").value.trim()) return;
-  if (!model.configured) {
-    openModel();
-    return;
-  }
   resetQuery();
   const version = queryVersion;
   const question = byId("question").value.trim();
@@ -305,23 +321,31 @@ byId("query-form").addEventListener("submit", async (event) => {
   try {
     const response = await requestJSON("/api/generate", {role: role(), question, provider: model.provider});
     if (version !== queryVersion) return;
-    model.verified = true;
-    renderModel();
     if (response.clarification) {
       notice("query-notice", response.clarification);
       return;
     }
+    model.verified = true;
+    renderModel();
     candidate = {...response, question, role: role()};
     byId("candidate-model").textContent = response.model === response.requested_model
       ? model.label : response.model;
     byId("candidate-sql").value = response.sql;
     byId("model-raw").textContent = response.raw;
     byId("candidate-card").hidden = false;
-    notice("query-notice");
-    if (response.validation_error) notice("run-notice", response.validation_error, true);
+    byId("query-baseline").hidden = !response.baseline_sql;
+    byId("baseline-sql").textContent = response.baseline_sql || "";
+    notice("query-notice", response.review_hint || "");
+    if (response.validation_error) {
+      notice("run-notice", response.validation_error + (response.baseline_sql ? " 可查看下方基线并重新审查后执行，AI原稿仍保留。" : ""), true);
+      if (response.baseline_sql) byId("query-baseline").open = true;
+    }
     byId("candidate-sql").focus({preventScroll: true});
   } catch (error) {
-    if (version === queryVersion) notice("query-notice", error.message, true);
+    if (version === queryVersion) {
+      notice("query-notice", error.message, true);
+      if (!model.configured && error.message.includes("模型连接")) openModel();
+    }
   } finally {
     working = false;
     updateQueryButtons();
@@ -352,12 +376,18 @@ byId("run").addEventListener("click", async () => {
   updateQueryButtons();
   notice("run-notice", "正在执行只读查询…");
   try {
-    const result = await requestJSON("/api/run", {role: role(), sql, reviewed: true});
+    const result = await requestJSON("/api/run", {role: role(), sql, reviewed: true, question: candidate.question});
     if (version !== queryVersion) return;
     attempts.push({sql, executedAt: new Date().toISOString(), result});
     byId("result-count").textContent = "MySQL 返回 " + result.count + " 行";
     renderTable("query-results", result.columns, result.rows, {batchLinks: true});
-    notice("run-notice", "查询已执行。");
+    notice("run-notice", result.verification?.message || "查询已执行；这仅表示SQL可运行，请继续核对业务口径和预期结果。", result.verification ? !result.verification.matches : false);
+    if (result.verification && !result.verification.matches && result.baseline_sql) {
+      candidate.baseline_sql = result.baseline_sql;
+      byId("baseline-sql").textContent = result.baseline_sql;
+      byId("query-baseline").hidden = false;
+      byId("query-baseline").open = true;
+    }
   } catch (error) {
     if (version === queryVersion) {
       attempts.push({sql, executedAt: new Date().toISOString(), error: error.message});
@@ -383,6 +413,41 @@ byId("export").addEventListener("click", () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
+byId("use-baseline").addEventListener("click", () => {
+  if (!candidate?.baseline_sql) return;
+  byId("candidate-sql").value = candidate.baseline_sql;
+  byId("reviewed").checked = false;
+  notice("run-notice", "已放入基线作对照，AI原稿仍保留。请重新检查并勾选确认后执行。");
+  updateQueryButtons();
+});
+byId("human-baseline").addEventListener("input", () => { byId("human-reviewed").checked = false; });
+byId("run-human").addEventListener("click", async () => {
+  if (!byId("human-reviewed").checked) { notice("human-notice", "请先检查并勾选只读确认。", true); return; }
+  const selectedRole = role(), sql = byId("human-baseline").value.trim(), question = byId("question").value.trim();
+  byId("run-human").disabled = true;
+  try {
+    const result = await requestJSON("/api/run", {role: selectedRole, sql, question, reviewed: true});
+    if (selectedRole !== role()) return;
+    humanRuns.push({role: selectedRole, question, sql, executed_at: new Date().toISOString(), result});
+    renderTable("human-results", result.columns, result.rows, {batchLinks: true});
+    notice("human-notice", result.verification?.message || "人工基线已执行，请与独立推演的预期结果核对。", result.verification ? !result.verification.matches : false);
+  } catch (e) { if (selectedRole === role()) notice("human-notice", e.message, true); }
+  finally { byId("run-human").disabled = false; }
+});
+byId("export-human").addEventListener("click", () => {
+  if (!humanRuns.length) { notice("human-notice", "尚无基线执行记录，请先检查并运行基线。", true); return; }
+  const url = URL.createObjectURL(new Blob([JSON.stringify({data_version: config.version, runs: humanRuns}, null, 2)], {type: "application/json"}));
+  const link = document.createElement("a"); link.href = url; link.download = "case-03-human-baseline.json"; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+for (const [id, target] of [["detail-retrieve", "retrieval"], ["detail-qa", "qa"]]) {
+  byId(id).addEventListener("click", () => {
+    if (!detailBatch) return;
+    const batch = detailBatch;
+    byId("batch-dialog").close();
+    window.dispatchEvent(new CustomEvent("trace:batch", {detail: {batch_id: batch, target}}));
+    location.hash = target;
+  });
+}
 showPanel();
 renderExamples();
 renderModel();

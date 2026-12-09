@@ -38,7 +38,7 @@
       indexReady = Boolean(status.index?.indexed_at);
       const index = status.index;
       byId("retrieval-index").textContent = indexReady
-        ? "索引就绪 · " + index.expected_count + " 段 · " + index.model + " · " + index.model_digest.slice(0, 12)
+        ? "索引就绪 · " + index.expected_count + " 段 · " + index.model + " · " + index.model_digest.slice(0, 12) + "。本地模型连接在检索时检查。"
         : "索引待构建 · 已索引 " + (index?.indexed_count ?? 0) + " 段。请运行案例四索引脚本。";
       byId("retrieve-submit").disabled = !indexReady;
     } catch (error) {
@@ -161,7 +161,7 @@
     if (!query.question || !indexReady) return;
     const version = ++searchVersion;
     byId("retrieve-submit").disabled = true;
-    notice("retrieve-notice", "正在筛选授权段落并进行检索…");
+    notice("retrieve-notice", "正在筛选授权段落并检索。首次加载本地模型可能需要约一分钟，请等待…");
     try {
       const result = await requestJSON("/api/retrieval/search", query);
       if (version !== searchVersion) return;
@@ -200,6 +200,14 @@
     clear();
     byId("retrieve-batch").value = "";
     if (!panel.hidden) loadIndex();
+  });
+  window.addEventListener("trace:batch", event => {
+    if (event.detail.target !== "retrieval") return;
+    byId("retrieve-batch").value = event.detail.batch_id;
+    byId("retrieve-from").value = byId("qa-from").value;
+    byId("retrieve-to").value = byId("qa-to").value;
+    byId("retrieve-question").value = "报告里有没有超标的描述？";
+    clear();
   });
   window.addEventListener("hashchange", () => { if (!panel.hidden) loadIndex(); });
   if (!panel.hidden) loadIndex();

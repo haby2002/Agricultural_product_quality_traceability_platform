@@ -14,7 +14,7 @@ CREATE SQL SECURITY DEFINER VIEW $role.suppliers AS
 CREATE SQL SECURITY DEFINER VIEW $role.batches AS
     SELECT batch_id, supplier_id, external_code, category FROM lab_snapshot.batches WHERE $supplier_scope;
 CREATE SQL SECURITY DEFINER VIEW $role.inspections AS
-    SELECT i.record_id, i.batch_id, i.inspection_date, i.stage, i.confirmation_status,
+    SELECT i.record_id, i.report_id, i.item, i.batch_id, i.inspection_date, i.stage, i.confirmation_status,
            i.result_state, i.decision, i.value_mg_kg
     FROM lab_snapshot.inspections i
     JOIN $role.batches b ON b.batch_id = i.batch_id

@@ -8,6 +8,7 @@
   <script src="{{ url_for('static', filename='lab.js') }}" defer></script>
   <script src="{{ url_for('static', filename='association.js') }}" defer></script>
   <script src="{{ url_for('static', filename='retrieval.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='cases15.js') }}" defer></script>
 </head>
 <body>
   <div class="shell">
@@ -19,8 +20,10 @@
       <nav class="nav" aria-label="系统导航">
         <button type="button" class="nav-item selected" data-panel="query" aria-current="page"><span aria-hidden="true">⌕</span>智能查询</button>
         <button type="button" class="nav-item" data-panel="ledger"><span aria-hidden="true">▤</span>批次台账</button>
+        <button type="button" class="nav-item" data-panel="extraction"><span aria-hidden="true">▧</span>报告抽取</button>
         <button type="button" class="nav-item" data-panel="association"><span aria-hidden="true">⇄</span>批次关联</button>
         <button type="button" class="nav-item" data-panel="retrieval"><span aria-hidden="true">▧</span>报告检索</button>
+        <button type="button" class="nav-item" data-panel="qa"><span aria-hidden="true">◎</span>可核验问答</button>
         <button type="button" class="nav-item" data-panel="modules"><span aria-hidden="true">▦</span>扩展功能</button>
       </nav>
       <p class="sidebar-foot"><span class="dot"></span> 本地教学 · 模拟数据</p>
@@ -45,6 +48,7 @@
       </header>
 
       <div class="content">
+        <p class="muted small">课堂角色模拟：按所选角色限制数据。操作顺序：报告抽取 → 批次关联 → 智能查询 → 报告检索 → 可核验问答。案例三起使用教师核验快照。</p>
         <section class="view" id="view-query">
           <div class="hero">
             <div class="hero-main">
@@ -75,10 +79,18 @@
             <div class="notice" id="query-notice" role="status"></div>
           </form>
 
+          <details class="card"><summary>先做人工基线 SQL（无需模型，供案例三对照）</summary>
+            <p class="muted small">按问题独立编写只读查询，核对预期后执行；再生成AI候选，对照批次和记录ID，不能只比行数。</p>
+            <label for="human-baseline">本人编写的基线SQL</label><textarea id="human-baseline" class="sql" rows="6" maxlength="16000" placeholder="SELECT … FROM inspections …"></textarea>
+            <label class="checkbox"><input type="checkbox" id="human-reviewed">已检查这条基线为只读查询</label>
+            <div class="form-foot"><button type="button" id="run-human" class="button secondary">执行人工基线</button><button type="button" id="export-human" class="button secondary">导出基线运行记录</button></div>
+            <div id="human-notice" class="notice" role="status"></div><div id="human-results" class="table-area"></div>
+          </details>
           <section class="card" id="candidate-card" hidden>
             <div class="card-head"><h2>审查查询</h2><span id="candidate-model" class="pill"></span></div>
             <label for="candidate-sql" class="sub-label">候选 SQL</label>
             <textarea id="candidate-sql" class="sql" rows="7" maxlength="16000" spellcheck="false"></textarea>
+            <details id="query-baseline" hidden><summary>查看本题基线 SQL（对照用）</summary><pre id="baseline-sql"></pre><button type="button" id="use-baseline" class="button secondary">将基线放入编辑框，重新审查</button></details>
             <details class="raw-details">
               <summary>查看模型原始响应</summary>
               <pre id="model-raw"></pre>
@@ -173,17 +185,81 @@
           </details>
         </section>
 
+        <section class="view" id="view-extraction" hidden>
+          <div class="page-heading"><h1>检测报告信息抽取</h1><p>对照原文核验候选字段，将确认后的结果交给批次关联。</p></div>
+          <form class="card filters" id="extract-source-form">
+            <label for="extract-source">来源 ID<input id="extract-source" type="text" required maxlength="32" placeholder="如 D03 或 D03-05-2"></label>
+            <button class="button primary" type="submit">读取报告</button>
+            <button class="button secondary" type="button" id="extract-export">导出待关联数据与核验记录</button>
+            <label>CSV内容<select id="extract-subset"><option value="confirmed">已核验，待关联数据</option><option value="pending">待复核清单</option><option value="archive">归档段</option><option value="audit">全部尝试</option></select></label>
+            <button class="button secondary" type="button" id="extract-csv">导出CSV表格</button>
+            <a href="#association" class="cell-link">不知道来源ID？到来源清单选择报告</a>
+          </form>
+          <div class="examples" id="extract-examples" aria-label="抽取示例"></div>
+          <div class="notice" id="extract-notice" role="status"></div>
+          <div id="extract-workspace" hidden>
+            <div class="card">
+              <div class="card-head"><h2>报告原文</h2><a class="cell-link" id="extract-to-association" href="#association">进入批次关联</a></div>
+              <label for="extract-paragraph">报告段落<select id="extract-paragraph"></select></label>
+              <blockquote id="extract-original" class="report-text"></blockquote>
+              <button class="button primary" type="button" id="extract-generate">用 OpenRouter 抽取候选</button>
+              <button class="button secondary" type="button" id="extract-manual">先做人工标注（无需模型）</button>
+              <details><summary>字段约定</summary><pre id="extract-dictionary"></pre></details>
+            </div>
+            <div class="card" id="extract-review" hidden>
+              <div class="card-head"><h2>候选字段与人工核验</h2><span class="pill" id="extract-state"></span></div>
+              <p class="muted" id="extract-model"></p>
+              <label for="extract-candidate">核验候选（JSON，可修改）<textarea id="extract-candidate" rows="13" spellcheck="false"></textarea></label>
+              <div id="extract-checks" class="notice" role="status"></div>
+              <label for="extract-note">核验说明<textarea id="extract-note" rows="2" maxlength="600" placeholder="写明核对了哪些字段、修改依据或待核原因"></textarea></label>
+              <p class="muted small">用自己的话简要说明即可，例如“已核对原文，数值和单位无误”。确认字段不等于作质量判定。</p>
+              <div class="form-foot">
+                <button class="button secondary" type="button" id="extract-pending">保存为待核</button>
+                <button class="button primary" type="button" id="extract-confirm">核验并确认</button>
+              </div>
+              <details><summary>AI 原始输出（保留原稿）</summary><pre id="extract-raw"></pre></details>
+            </div>
+            <div class="card"><h2>本报告的抽取记录</h2><div id="extract-history"></div></div>
+          </div>
+        </section>
+
+        <section class="view" id="view-qa" hidden>
+          <div class="page-heading"><h1>可核验问答</h1><p>读取当前复检，核对同次检测的报告原文，再解释已有判定。</p></div>
+          <form class="card" id="qa-form">
+            <p class="muted small">可直接问“这批为什么复检没过？”。批次及时段由下面的条件确定；只解释当前复检已有判定。需要找历史原文时使用报告检索。</p>
+            <div class="retrieval-filters">
+              <label for="qa-batch">内部批次 ID<input id="qa-batch" type="text" required maxlength="24" placeholder="如 B01 或 B03-05"></label>
+              <label for="qa-from">开始日期（含）<input id="qa-from" type="date" value="2026-11-01" required></label>
+              <label for="qa-to">结束日期（不含）<input id="qa-to" type="date" value="2026-12-01" required></label>
+            </div>
+            <label for="qa-question">关于当前复检的问题<textarea id="qa-question" rows="2" required maxlength="600">这个批次当前复检的判定是什么，有哪些报告依据？</textarea></label>
+            <div class="examples" id="qa-examples" aria-label="问答示例"></div>
+            <div class="form-foot"><span class="muted">按所选时段读取最新的已确认复检。</span><button class="button primary" type="submit" id="qa-submit">查询并核验</button></div>
+          </form>
+          <div class="notice" id="qa-notice" role="status"></div>
+          <div class="card" id="qa-result" hidden>
+            <div class="card-head"><h2 id="qa-state"></h2><button class="button secondary" type="button" id="qa-export">导出本次记录</button></div>
+            <p id="qa-answer" class="report-text"></p><p class="muted small" id="qa-generation"></p>
+            <div id="qa-record" class="table-area"></div>
+            <div id="qa-evidence"></div>
+          </div>
+        </section>
+
         <section class="view" id="view-modules" hidden>
-          <div class="page-heading"><h1>扩展功能</h1><p>追溯系统的其他教学模块。</p></div>
+          <div class="page-heading"><h1>课程操作导航</h1><p>“已开放”表示功能可用，不表示你的课程任务已完成。</p></div>
+          <ol class="card"><li>从来源清单选择报告，先人工标注，再抽取、核验并导出候选。</li><li>把核验后的检测结果与供应商、短号一起核对批次；歧义项保留待核。</li><li>进入教师统一快照，先写人工基线，再生成并审查AI候选SQL，比较批次及记录。</li><li>从批次详情打开报告检索，选择范围并找原文；课堂对照可运行A/B/C三方案并标注。</li><li>从批次详情打开问答，核对同次检测依据，分别观察齐全、缺失、冲突和不可查询。</li></ol>
           <div class="module-grid">
+            <article class="card module"><div class="card-head"><h2><a href="#extraction">报告信息抽取</a></h2><span class="pill">已开放</span></div><p>对照报告核验字段，保存待关联数据。</p></article>
+            <article class="card module"><div class="card-head"><h2><a href="#qa">可核验问答</a></h2><span class="pill">已开放</span></div><p>查看已有判定、对应记录和报告原文。</p></article>
             <article class="card module"><div class="card-head"><h2><a href="#association">批次记录关联</a></h2><span class="pill">已开放</span></div><p>核对检测报告来源，将记录关联到内部批次。</p></article>
+            <article class="card module"><div class="card-head"><h2><a href="#query">自然语言转SQL</a></h2><span class="pill">已开放</span></div><p>先做人工基线，对照AI候选及实际查询结果。</p></article>
             <article class="card module"><div class="card-head"><h2><a href="#retrieval">报告语义检索</a></h2><span class="pill">已开放</span></div><p>在授权范围内检索相关报告段落。</p></article>
             {% for name, description in modules %}
             <article class="card module"><div class="card-head"><h2>{{ name }}</h2><span class="pill neutral">待完成</span></div><p>{{ description }}</p></article>
             {% endfor %}
           </div>
         </section>
-        <footer title="{{ version }}">数据来源 · 扩容版教学快照</footer>
+        <footer id="phase-footer" title="{{ version }}">数据来源 · 扩容版教学快照</footer>
       </div>
     </main>
   </div>
@@ -201,7 +277,8 @@
         </select>
         <label for="api-key" id="credential-label">接口密钥</label>
         <input id="api-key" type="password" maxlength="512" autocomplete="off" spellcheck="false" placeholder="输入接口密钥后测试连接">
-        <p class="muted small">页面输入的密钥仅保留在本次服务进程。需要长期使用可在本机 .env 中配置。</p>
+        <label class="checkbox"><input id="remember-model" type="checkbox">保存在本机，重启后继续使用（仅限自己的教学电脑）</label>
+        <p class="muted small">不勾选时仅在本次服务进程保存。勾选后写入本机.env配置，文件不随代码提交；服务器模式由管理员配置。</p>
         <div class="form-foot"><span class="muted" id="model-state-text"></span><button id="test-model" class="button primary" type="submit">测试并连接</button></div>
         <div class="notice" id="model-notice" role="status"></div>
       </form>
@@ -214,6 +291,7 @@
       <div class="notice" id="detail-notice" role="status"></div>
       <dl id="batch-meta" class="detail-grid"></dl>
       <div id="batch-records" class="table-area"></div>
+      <div class="form-foot"><button type="button" id="detail-retrieve" class="button secondary">查看这批报告</button><button type="button" id="detail-qa" class="button primary">解释这批当前复检</button></div>
     </div>
   </dialog>
   <dialog id="association-detail" class="batch-dialog" aria-labelledby="association-title">
@@ -224,6 +302,10 @@
         <dl id="association-details" class="detail-grid"></dl>
         <div id="association-methods" class="table-area"></div>
         <p id="association-candidates" class="association-info"></p>
+        <div id="association-extractions" class="notice"></div>
+        <button type="button" id="association-to-extraction" class="button secondary">抽取或核验本报告</button>
+        <p class="muted small">从报告抽取进入时会读取并检查已确认候选。单独练习来源关联时可直接使用来源清单。检验确认状态与关联状态分别记录。</p>
+        <button type="button" id="association-to-query" class="button secondary">关联后到统一快照查询</button>
         <details class="association-source"><summary>报告原文与段落出处</summary><div id="association-paragraphs"></div></details>
         <div class="association-review">
           <h3>人工核对</h3>

@@ -165,3 +165,13 @@ dialog::backdrop { background: #13282180; }
 .retrieve-label { display: grid; grid-template-columns: minmax(95px, 130px) minmax(0, 1fr); gap: 7px; margin-top: 8px; }
 @media (max-width: 850px) { .retrieval-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 400px) { .retrieval-filters { grid-template-columns: 1fr; } }
+/* Cases 1 and 5 reuse the existing cards and forms. */
+.report-text, #extract-checks { white-space: pre-wrap; line-height: 1.8; }
+#extract-history .button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+#baseline-sql { white-space: pre-wrap; overflow-wrap: anywhere; }
+.report-text { margin: 18px 0; padding: 16px; background: #f4f8f7; border-left: 3px solid #147d6b; }
+.evidence-card { padding: 16px 0; border-top: 1px solid #dce5e2; }
+.evidence-card h3 { font-size: 14px; }
+.evidence-card blockquote { margin: 12px 0 0; line-height: 1.8; }
+#extract-history { display: flex; flex-wrap: wrap; gap: 8px; }
+#extract-candidate { font-family: ui-monospace, monospace; }

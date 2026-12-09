@@ -56,7 +56,7 @@ def model_digest():
     expected = MODEL if ":" in MODEL else MODEL + ":latest"
     item = next((m for m in models if m.get("name") == expected), None)
     if not item or not item.get("digest"):
-        raise RetrievalUnavailable(f"Ollama 尚未安装 {MODEL}，请先拉取模型。")
+        raise RetrievalUnavailable(f"当前连接的Ollama未发现{MODEL}。请检查是否误连到另一套Ollama（如Windows版与Docker版同时启动）；若确实未安装，再拉取模型。")
     return item["digest"]
 
 
@@ -221,7 +221,7 @@ def search(role, question, scope, comparison):
             mark = perf_counter()
             if model_digest() != index["model_digest"]:
                 raise RetrievalUnavailable("当前 BGE-M3 版本与索引不同，请重新构建案例四索引。")
-            query_vector = embed([question], timeout=32)[0]
+            query_vector = embed([question], timeout=120)[0]
             embedding_time = perf_counter() - mark
         mark = perf_counter()
         if comparison:
@@ -232,4 +232,26 @@ def search(role, question, scope, comparison):
         output["methods"]["C"] = with_metrics(items, candidate_count, scope,
                                               common + (embedding_time if candidate_count else 0) + perf_counter() - mark)
     return output
+
+
+def evidence_for_record(role, record, question):
+    """Rank only paragraphs belonging to the exact authorized inspection, never a nearby report."""
+    allowed = batches_for(role)
+    if record["batch_id"] not in allowed:
+        return []
+    with closing(vector_db()) as connection, closing(connection.cursor()) as cursor:
+        info = version_info(cursor)
+        if not info or not info["indexed_at"]:
+            raise RetrievalUnavailable("报告向量索引尚未完成。请运行案例四索引脚本。")
+        scope = {"batch_id": record["batch_id"], "from_date": "", "to_date": "",
+                 "stage": record["stage"], "status": record["confirmation_status"]}
+        where, params = scoped_where(info["index_id"], allowed, scope)
+        where += " AND record_id = %s AND report_date = %s AND report_id = %s"
+        params.extend([record["record_id"], record["inspection_date"], record.get("report_id", "")])
+        if not count(cursor, where, params):
+            return []
+        if model_digest() != info["model_digest"]:
+            raise RetrievalUnavailable("当前 BGE-M3 版本与索引不同，请重新构建案例四索引。")
+        vector = embed([question], timeout=120)[0]
+        return ranked(cursor, where, params, vector)
 

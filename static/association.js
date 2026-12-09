@@ -114,6 +114,12 @@
     if (item.candidates.length) lines.push("精确候选 " + item.candidates.map(batch => batch.batch_id).join("、"));
     if (item.ranking.length) lines.push("相似度候选 " + item.ranking.map(batch => batch.batch_id + "（" + batch.score + "）").join("、") + "。排序用于复核。");
     byId("association-candidates").textContent = lines.join("\n");
+    const confirmed = (item.extractions || []).filter(row => row.state === "confirmed" && row.validation.valid);
+    const sourceMode = extractionTransfer?.source_id === item.source_id && extractionTransfer.role === role();
+    byId("association-extractions").textContent = confirmed.length
+      ? "案例一已确认的候选：\n" + confirmed.map(row => row.paragraph_id + " · " + JSON.stringify(row.reviewed_candidate) + " · 标准化 " + JSON.stringify(row.validation.normalized)).join("\n")
+      : sourceMode ? "此来源还没有案例一已确认的检测结果，请先完成抽取核验，再确认关联。" : "当前使用来源清单独立练习关联；也可先抽取本报告。";
+    byId("association-to-query").disabled = !item.batch_id;
     const paragraphs = byId("association-paragraphs");
     paragraphs.replaceChildren();
     for (const paragraph of item.paragraphs) {
@@ -123,7 +129,7 @@
       p.append(id, document.createTextNode(paragraph.content));
       paragraphs.append(p);
     }
-    byId("association-verified").value = item.review?.batch_id ?? "";
+    byId("association-verified").value = item.review?.batch_id ?? item.batch_id ?? item.proposed_batch_id ?? "";
     byId("association-evidence").value = item.review?.evidence ?? "";
     byId("association-save-verified").disabled = item.state === "confirmed";
     byId("association-detail-data").hidden = false;
@@ -163,7 +169,8 @@
     verified.disabled = true;
     try {
       const path = confirmation ? "/api/associations/confirm" : "/api/associations/" + encodeURIComponent(id) + "/review";
-      await requestJSON(path, {role: currentRole, source_ids: [id], batch_id: batchId, evidence});
+      await requestJSON(path, {role: currentRole, source_ids: [id], batch_id: batchId, evidence,
+        require_extraction: extractionTransfer?.source_id === id && extractionTransfer.role === currentRole});
       if (currentRole !== role() || !dialog.open) return;
       if (confirmation) load(page, "关联已保存。");
       await openSource(id, confirmation ? "关联已保存。" : "人工参照已保存。");
@@ -187,7 +194,8 @@
     const ids = [...selection];
     byId("association-confirm").disabled = true;
     try {
-      const result = await requestJSON("/api/associations/confirm", {role: role(), source_ids: ids});
+      const result = await requestJSON("/api/associations/confirm", {role: role(), source_ids: ids,
+        require_extraction: ids.includes(extractionTransfer?.source_id) && extractionTransfer.role === role()});
       if (version === listVersion) load(page, "已确认 " + result.confirmed.length + " 条关联。");
     } catch (error) {
       if (version === listVersion) {
@@ -211,13 +219,27 @@
   });
   byId("association-save-review").addEventListener("click", () => saveDetail(false));
   byId("association-save-verified").addEventListener("click", () => saveDetail(true));
+  byId("association-to-extraction").addEventListener("click", () => {
+    if (!detail) return;
+    const id = detail.source_id; dialog.close(); location.hash = "extraction";
+    window.dispatchEvent(new CustomEvent("trace:source", {detail: {source_id: id}}));
+  });
+  byId("association-to-query").addEventListener("click", () => {
+    if (!detail?.batch_id) return;
+    byId("question").value = "查看批次 " + detail.batch_id + " 的已确认检验记录，按日期从新到旧排列";
+    dialog.close(); resetQuery(); location.hash = "query";
+    notice("query-notice", "已带入批次。案例三起读取教师统一快照，来源关联记录独立保留。");
+  });
   dialog.addEventListener("close", () => { detailVersion++; });
   byId("role").addEventListener("change", () => {
     if (dialog.open) dialog.close();
     if (!panel.hidden) load(1);
   });
   window.addEventListener("hashchange", () => {
-    if (!panel.hidden) load(page);
+    if (!panel.hidden) {
+      load(page);
+      if (extractionTransfer?.role === role()) openSource(extractionTransfer.source_id);
+    }
   });
   if (!panel.hidden) load(1);
 })();

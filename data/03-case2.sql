@@ -38,6 +38,25 @@ CREATE TABLE IF NOT EXISTS reviews (
     FOREIGN KEY (expected_batch_id) REFERENCES lab_snapshot.batches(batch_id)
 );
 
+-- Case 1 candidates never overwrite the teacher snapshot or original reports.
+CREATE TABLE IF NOT EXISTS extractions (
+    extraction_id VARCHAR(32) PRIMARY KEY,
+    source_id VARCHAR(32) NOT NULL,
+    paragraph_id VARCHAR(38) NOT NULL,
+    raw_output TEXT NOT NULL,
+    candidate JSON NOT NULL,
+    reviewed_candidate JSON NOT NULL,
+    validation JSON NOT NULL,
+    model_info JSON NOT NULL,
+    state VARCHAR(16) NOT NULL,
+    reviewer_role VARCHAR(30) NOT NULL,
+    review_note VARCHAR(600) NOT NULL,
+    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    reviewed_at TIMESTAMP(6) NULL,
+    FOREIGN KEY (source_id) REFERENCES sources(source_id),
+    FOREIGN KEY (paragraph_id) REFERENCES paragraphs(paragraph_id)
+);
+
 START TRANSACTION;
 
 INSERT INTO sources VALUES
